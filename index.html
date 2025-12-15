@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KFH Rewards Deals Monitor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-gray-100 min-h-screen">
+    <div id="app" class="p-4 md:p-6">
+        <div class="max-w-7xl mx-auto">
+            <!-- Header -->
+            <div class="bg-white rounded-xl shadow-lg p-6 mb-6 border-t-4 border-blue-600">
+                <div class="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
+                    <div>
+                        <h1 class="text-3xl md:text-4xl font-bold text-gray-800 mb-2">KFH Rewards Deals Monitor</h1>
+                        <p class="text-gray-600">Real-time inventory tracking for KFH marketplace deals</p>
+                        <p class="text-sm text-gray-500 mt-2" id="lastUpdate"></p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="exportCSV()" class="flex items-center gap-2 bg-green-600 text-white px-4 py-3 rounded-lg hover:bg-green-700 transition shadow-md">
+                            <span>📥</span>
+                            <span class="hidden sm:inline">Export CSV</span>
+                        </button>
+                        <button onclick="refreshData()" class="flex items-center gap-2 bg-blue-600 text-white px-4 py-3 rounded-lg hover:bg-blue-700 transition shadow-md">
+                            <span>🔄</span>
+                            <span class="hidden sm:inline">Info</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Alerts -->
+            <div id="alerts"></div>
+
+            <!-- Stats Cards -->
+            <div class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-6" id="stats"></div>
+
+            <!-- Controls -->
+            <div class="bg-white rounded-xl shadow-md p-4 mb-6">
+                <div class="flex flex-col gap-4">
+                    <div class="relative">
+                        <input type="text" id="searchInput" placeholder="Search deals..." 
+                            class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                        <span class="absolute left-3 top-3 text-gray-400">🔍</span>
+                    </div>
+
+                    <div class="flex flex-col lg:flex-row gap-4">
+                        <div class="flex-1">
+                            <label class="text-sm font-semibold text-gray-700 mb-2 block">Status Filter</label>
+                            <div class="flex flex-wrap gap-2" id="statusFilters"></div>
+                        </div>
+
+                        <div class="lg:w-48">
+                            <label class="text-sm font-semibold text-gray-700 mb-2 block">Category</label>
+                            <select id="categoryFilter" class="w-full px-4 py-2 rounded-lg border border-gray-300"></select>
+                        </div>
+
+                        <div class="lg:w-56">
+                            <label class="text-sm font-semibold text-gray-700 mb-2 block">Sort By</label>
+                            <select id="sortBy" class="w-full px-4 py-2 rounded-lg border border-gray-300">
+                                <option value="remaining-asc">Remaining: Low to High</option>
+                                <option value="remaining-desc">Remaining: High to Low</option>
+                                <option value="points-asc">Points: Low to High</option>
+                                <option value="points-desc">Points: High to Low</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Deals List -->
+            <div id="dealsList" class="space-y-3"></div>
+
+            <!-- Info Box -->
+            <div class="mt-6 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-xl p-5">
+                <h3 class="font-semibold text-blue-900 mb-3">📊 Dashboard Summary</h3>
+                <div class="text-sm text-blue-800 space-y-2">
+                    <p><strong>Data Source:</strong> KFH Rewards website (rewards.kfh/Redemption/Deals)</p>
+                    <p><strong>Last Updated:</strong> December 2024</p>
+                    <p><strong>Status Levels:</strong></p>
+                    <ul class="list-disc list-inside ml-4 space-y-1">
+                        <li><strong class="text-gray-600">Out of Stock:</strong> 0 vouchers</li>
+                        <li><strong class="text-red-600">Critical:</strong> 1-10 vouchers</li>
+                        <li><strong class="text-yellow-600">Low Stock:</strong> 11-50 vouchers</li>
+                        <li><strong class="text-green-600">In Stock:</strong> 50+ vouchers</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Deals Data - Update the "remaining" values here
+        const dealsData = [
+            // VERIFIED DEALS
+            { id: 113316, name: '3 KD Off from Talabat', points: 3000, remaining: 1150, category: 'On-demand', url: 'https://rewards.kfh/redemption/dealdetails/113316/3-KD-Off-from-Talabat' },
+            { id: 112772, name: '5 KD Deliveroo Wallet recharge', points: 5000, remaining: 294, category: 'On-demand', url: 'https://rewards.kfh/redemption/dealdetails/112772/5-KD-Deliveroo-Wallet-recharge' },
+            { id: 115708, name: 'Get 12 KD off from Keeta', points: 12000, remaining: 162, category: 'On-demand', url: 'https://rewards.kfh/redemption/dealdetails/115708/Get-12-KD-off-from-Keeta' },
+            { id: 113244, name: 'Get a 5 KD gift card from COFE App', points: 5000, remaining: 157, category: 'F&B', url: 'https://rewards.kfh/redemption/dealdetails/113244/Get-a-5-KD-gift-card-from-COFE-App' },
+            { id: 113327, name: '10 KD Off from Dip n dip', points: 10000, remaining: 113, category: 'F&B', url: 'https://rewards.kfh/redemption/dealdetails/113327/10-KD-Off-from-Dip-n-dip' },
+            { id: 115357, name: '5KD from Zain', points: 5000, remaining: 84, category: 'Gaming Cards', url: 'https://rewards.kfh/redemption/dealdetails/115357/5KD-from-Zain' },
+            { id: 115685, name: '5 KD Off from Caribou Coffee', points: 5000, remaining: 79, category: 'F&B', url: 'https://rewards.kfh/redemption/dealdetails/115685/5-KD-Off-from-Caribou-Coffee' },
+            { id: 113149, name: '10 KD Off from H&S Store', points: 10000, remaining: 71, category: 'Retail', url: 'https://rewards.kfh/redemption/dealdetails/113149/10-KD-Off-from-HS-Store' },
+            { id: 115173, name: 'Get 10KD voucher from Usim', points: 10000, remaining: 31, category: 'eSIM', url: 'https://rewards.kfh/redemption/dealdetails/115173/Get-10KD-voucher-from-Usim' },
+            { id: 113150, name: '20 KD Off from H&S Store', points: 20000, remaining: 24, category: 'Retail', url: 'https://rewards.kfh/redemption/dealdetails/113150/20-KD-Off-from-HS-Store' },
+            { id: 113005, name: '10 KD Off from Talabat', points: 10000, remaining: 0, category: 'On-demand', url: 'https://rewards.kfh/redemption/dealdetails/113005/10-KD-Off-from-Talabat' },
+            
+            // NEED VERIFICATION - Visit URLs and update "remaining" values
+            { id: 115707, name: 'Get 6 KD off from Keeta', points: 6000, remaining: null, category: 'On-demand', url: 'https://rewards.kfh/redemption/dealdetails/115707/Get-6-KD-off-from-Keeta' },
+            { id: 115706, name: 'Get 3 KD off from Keeta', points: 3000, remaining: null, category: 'On-demand', url: 'https://rewards.kfh/redemption/dealdetails/115706/Get-3-KD-off-from-Keeta' },
+            { id: 115684, name: '3 KD Off from Caribou Coffee', points: 3000, remaining: null, category: 'F&B', url: 'https://rewards.kfh/redemption/dealdetails/115684/3-KD-Off-from-Caribou-Coffee' },
+            { id: 113004, name: '5 KD Off from Talabat', points: 5000, remaining: null, category: 'On-demand', url: 'https://rewards.kfh/redemption/dealdetails/113004/5-KD-Off-from-Talabat' },
+            { id: 115622, name: '6 Months talabat pro', points: 100, remaining: null, category: 'On-demand', url: 'https://rewards.kfh/redemption/dealdetails/115622/6-Months-talabat-pro-Subscription' },
+            { id: 115623, name: '12 Months talabat pro', points: 100, remaining: null, category: 'On-demand', url: 'https://rewards.kfh/redemption/dealdetails/115623/12-Months-talabat-pro-Subscription' },
+            { id: 115773, name: '10 KD Off from Beauty blend', points: 10000, remaining: null, category: 'Health & Beauty', url: 'https://rewards.kfh/redemption/dealdetails/115773/10-KD-Off-from-Beauty-blend' },
+            { id: 115770, name: 'Get 10 KD OFF from Chocomelt', points: 10000, remaining: null, category: 'F&B', url: 'https://rewards.kfh/redemption/dealdetails/115770/Get-10-KD-OFF-from-Chocomelt' },
+            { id: 115769, name: 'Get 5KD OFF at Chocomelt', points: 5000, remaining: null, category: 'F&B', url: 'https://rewards.kfh/redemption/dealdetails/115769/Get-5KD-OFF-at-Chocomelt' },
+            { id: 115762, name: 'Get 5 KD Wallet Recharge (Winter Wonderland)', points: 3500, remaining: null, category: 'Entertainment', url: 'https://rewards.kfh/redemption/dealdetails/115762/Get-5-KD-Wallet-Recharge-for-3500-Points' },
+            { id: 115761, name: 'Winter Wonderland Entry Ticket', points: 1400, remaining: null, category: 'Entertainment', url: 'https://rewards.kfh/redemption/dealdetails/115761/Winter-Wonderland-Entry-Ticket-' },
+            { id: 115396, name: '16 KD Off from Al Rifai', points: 16000, remaining: null, category: 'F&B', url: 'https://rewards.kfh/redemption/dealdetails/115396/16-KD-Off-from-Al-Rifai-On-the-Go-Minis-Bundle-' },
+            { id: 113256, name: '10 KD Off from Al Rifai', points: 10000, remaining: null, category: 'F&B', url: 'https://rewards.kfh/redemption/dealdetails/113256/10-KD-Off-from-Al-Rifai' },
+            { id: 115371, name: '5KD from STC', points: 5000, remaining: null, category: 'Gaming Cards', url: 'https://rewards.kfh/redemption/dealdetails/115371/5KD-from-STC' },
+            { id: 115329, name: '5KD from Ooredoo', points: 5000, remaining: null, category: 'Gaming Cards', url: 'https://rewards.kfh/redemption/dealdetails/115329/5KD-from-Ooredoo' },
+            { id: 115336, name: '$10 Google Play Gift Card', points: 3500, remaining: null, category: 'Gaming Cards', url: 'https://rewards.kfh/redemption/dealdetails/115336/10-Google-Play-Gift-Card' },
+            { id: 115091, name: '500 KD Off from Samsung', points: 500000, remaining: null, category: 'Electronics', url: 'https://rewards.kfh/redemption/dealdetails/115091/500-KD-Off-from-Samsung' },
+            { id: 115090, name: '400 KD Off from Samsung', points: 400000, remaining: null, category: 'Electronics', url: 'https://rewards.kfh/redemption/dealdetails/115090/400-KD-Off-from-Samsung' },
+            { id: 115089, name: '300 KD Off from Samsung', points: 300000, remaining: null, category: 'Electronics', url: 'https://rewards.kfh/redemption/dealdetails/115089/300-KD-Off-from-Samsung' },
+        ];
+
+        let currentFilter = 'all';
+        let currentCategory = 'all';
+        let currentSort = 'remaining-asc';
+        let searchTerm = '';
+
+        function getStatus(remaining) {
+            if (remaining === null) return 'unknown';
+            if (remaining === 0) return 'out';
+            if (remaining <= 10) return 'critical';
+            if (remaining <= 50) return 'low';
+            return 'good';
+        }
+
+        function getStatusColor(status) {
+            const colors = {
+                critical: 'bg-red-50 border-red-400',
+                low: 'bg-yellow-50 border-yellow-400',
+                out: 'bg-gray-100 border-gray-400',
+                unknown: 'bg-blue-50 border-blue-400',
+                good: 'bg-green-50 border-green-400'
+            };
+            return colors[status] || colors.good;
+        }
+
+        function getStatusBadge(status) {
+            const colors = {
+                critical: 'bg-red-600',
+                low: 'bg-yellow-600',
+                out: 'bg-gray-600',
+                unknown: 'bg-blue-600',
+                good: 'bg-green-600'
+            };
+            return colors[status] || colors.good;
+        }
+
+        function getStatusText(remaining) {
+            if (remaining === null) return 'Need Data';
+            if (remaining === 0) return 'Out of Stock';
+            if (remaining <= 10) return 'Critical';
+            if (remaining <= 50) return 'Low Stock';
+            return 'In Stock';
+        }
+
+        function filterAndSortDeals() {
+            let filtered = dealsData.map(d => ({...d, status: getStatus(d.remaining)}));
+
+            if (currentFilter !== 'all') {
+                filtered = filtered.filter(d => {
+                    if (currentFilter === 'critical') return d.status === 'critical' || d.status === 'out';
+                    if (currentFilter === 'low') return d.status === 'low';
+                    if (currentFilter === 'unknown') return d.status === 'unknown';
+                    return true;
+                });
+            }
+
+            if (currentCategory !== 'all') {
+                filtered = filtered.filter(d => d.category === currentCategory);
+            }
+
+            if (searchTerm) {
+                filtered = filtered.filter(d => 
+                    d.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+                    d.id.toString().includes(searchTerm)
+                );
+            }
+
+            filtered.sort((a, b) => {
+                if (currentSort === 'remaining-asc') {
+                    if (a.remaining === null) return 1;
+                    if (b.remaining === null) return -1;
+                    return a.remaining - b.remaining;
+                }
+                if (currentSort === 'remaining-desc') {
+                    if (a.remaining === null) return 1;
+                    if (b.remaining === null) return -1;
+                    return b.remaining - a.remaining;
+                }
+                if (currentSort === 'points-asc') return a.points - b.points;
+                if (currentSort === 'points-desc') return b.points - a.points;
+                return 0;
+            });
+
+            return filtered;
+        }
+
+        function renderStats() {
+            const deals = dealsData.map(d => ({...d, status: getStatus(d.remaining)}));
+            const critical = deals.filter(d => d.status === 'critical' || d.status === 'out').length;
+            const low = deals.filter(d => d.status === 'low').length;
+            const good = deals.filter(d => d.status === 'good').length;
+            const unknown = deals.filter(d => d.status === 'unknown').length;
+
+            document.getElementById('stats').innerHTML = `
+                <div class="bg-white rounded-xl shadow-md p-5 border-l-4 border-gray-500">
+                    <div class="text-gray-600 text-sm font-semibold mb-1">Total</div>
+                    <div class="text-4xl font-bold text-gray-800">${deals.length}</div>
+                </div>
+                <div class="bg-white rounded-xl shadow-md p-5 border-l-4 border-red-500">
+                    <div class="text-red-600 text-sm font-semibold mb-1">Critical</div>
+                    <div class="text-4xl font-bold text-red-700">${critical}</div>
+                </div>
+                <div class="bg-white rounded-xl shadow-md p-5 border-l-4 border-yellow-500">
+                    <div class="text-yellow-600 text-sm font-semibold mb-1">Low</div>
+                    <div class="text-4xl font-bold text-yellow-700">${low}</div>
+                </div>
+                <div class="bg-white rounded-xl shadow-md p-5 border-l-4 border-green-500">
+                    <div class="text-green-600 text-sm font-semibold mb-1">Good</div>
+                    <div class="text-4xl font-bold text-green-700">${good}</div>
+                </div>
+                <div class="bg-white rounded-xl shadow-md p-5 border-l-4 border-blue-500">
+                    <div class="text-blue-600 text-sm font-semibold mb-1">Unverified</div>
+                    <div class="text-4xl font-bold text-blue-700">${unknown}</div>
+                </div>
+            `;
+        }
+
+        function renderAlerts() {
+            const deals = dealsData.map(d => ({...d, status: getStatus(d.remaining)}));
+            const critical = deals.filter(d => d.status === 'critical' || d.status === 'out').length;
+            const unknown = deals.filter(d => d.status === 'unknown').length;
+
+            let html = '';
+            if (critical > 0) {
+                html += `
+                    <div class="bg-red-100 border-l-4 border-red-600 p-4 mb-4 rounded-lg shadow">
+                        <div class="flex items-center gap-3">
+                            <span class="text-2xl">⚠️</span>
+                            <div>
+                                <p class="font-semibold text-red-800">${critical} deal(s) critical or out of stock!</p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+            if (unknown > 0) {
+                html += `
+                    <div class="bg-blue-100 border-l-4 border-blue-600 p-4 mb-6 rounded-lg shadow">
+                        <div class="flex items-center gap-3">
+                            <span class="text-2xl">ℹ️</span>
+                            <div>
+                                <p class="font-semibold text-blue-800">${unknown} deal(s) need verification</p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+            document.getElementById('alerts').innerHTML = html;
+        }
+
+        function renderFilters() {
+            const deals = dealsData.map(d => ({...d, status: getStatus(d.remaining)}));
+            const critical = deals.filter(d => d.status === 'critical' || d.status === 'out').length;
+            const low = deals.filter(d => d.status === 'low').length;
+            const unknown = deals.filter(d => d.status === 'unknown').length;
+
+            document.getElementById('statusFilters').innerHTML = `
+                <button onclick="setFilter('all')" class="px-3 py-2 rounded-lg text-sm ${currentFilter === 'all' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'}">All</button>
+                <button onclick="setFilter('critical')" class="px-3 py-2 rounded-lg text-sm ${currentFilter === 'critical' ? 'bg-red-600 text-white' : 'bg-gray-100 text-gray-700'}">Critical (${critical})</button>
+                <button onclick="setFilter('low')" class="px-3 py-2 rounded-lg text-sm ${currentFilter === 'low' ? 'bg-yellow-600 text-white' : 'bg-gray-100 text-gray-700'}">Low (${low})</button>
+                <button onclick="setFilter('unknown')" class="px-3 py-2 rounded-lg text-sm ${currentFilter === 'unknown' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'}">Unverified (${unknown})</button>
+            `;
+        }
+
+        function renderCategoryFilter() {
+            const categories = ['all', ...new Set(dealsData.map(d => d.category))].sort();
+            document.getElementById('categoryFilter').innerHTML = categories.map(cat => 
+                `<option value="${cat}" ${currentCategory === cat ? 'selected' : ''}>${cat === 'all' ? 'All Categories' : cat}</option>`
+            ).join('');
+        }
+
+        function renderDeals() {
+            const deals = filterAndSortDeals();
+            
+            if (deals.length === 0) {
+                document.getElementById('dealsList').innerHTML = `
+                    <div class="bg-white rounded-xl shadow-md p-8 text-center">
+                        <p class="text-gray-600 text-lg">No deals found matching your filters.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            document.getElementById('dealsList').innerHTML = deals.map(deal => `
+                <div class="bg-white rounded-xl shadow-md hover:shadow-lg transition border-l-4 ${getStatusColor(deal.status)} p-4">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div class="flex-1">
+                            <div class="flex items-start gap-3 mb-2">
+                                <span class="text-2xl">${deal.status === 'critical' || deal.status === 'out' ? '🔴' : deal.status === 'low' ? '🟡' : deal.status === 'unknown' ? '❓' : '✅'}</span>
+                                <div class="flex-1">
+                                    <h3 class="text-lg font-semibold text-gray-800 mb-1">${deal.name}</h3>
+                                    <div class="flex flex-wrap gap-3 text-sm text-gray-600">
+                                        <span>ID: ${deal.id}</span>
+                                        <span>Points: ${deal.points.toLocaleString()} KP</span>
+                                        <span class="px-2 py-0.5 bg-gray-100 rounded text-xs font-medium">${deal.category}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <a href="${deal.url}" target="_blank" class="inline-flex items-center gap-1 text-sm text-blue-600 hover:text-blue-800 hover:underline">
+                                View Deal 🔗
+                            </a>
+                        </div>
+                        <div class="flex flex-col items-end gap-2">
+                            <div class="text-right">
+                                <div class="text-3xl font-bold text-gray-800">${deal.remaining === null ? '?' : deal.remaining}</div>
+                                <div class="text-sm text-gray-600">vouchers</div>
+                            </div>
+                            <span class="px-3 py-1 rounded-full text-xs font-semibold text-white ${getStatusBadge(deal.status)}">
+                                ${getStatusText(deal.remaining)}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function setFilter(filter) {
+            currentFilter = filter;
+            render();
+        }
+
+        function render() {
+            renderStats();
+            renderAlerts();
+            renderFilters();
+            renderCategoryFilter();
+            renderDeals();
+        }
+
+        function refreshData() {
+            alert('Total deals: ' + dealsData.length + '\n\nTo update voucher counts:\n1. Visit deal URLs\n2. Find "X vouchers left"\n3. Update the dealsData array in the code');
+        }
+
+        function exportCSV() {
+            const deals = dealsData.map(d => ({...d, status: getStatus(d.remaining)}));
+            const csv = [
+                ['ID', 'Name', 'Points', 'Remaining', 'Status', 'Category', 'URL'],
+                ...deals.map(d => [
+                    d.id,
+                    `"${d.name}"`,
+                    d.points,
+                    d.remaining === null ? 'Unknown' : d.remaining,
+                    d.status,
+                    d.category,
+                    d.url
+                ])
+            ].map(row => row.join(',')).join('\n');
+            
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'kfh-deals-' + new Date().toISOString().split('T')[0] + '.csv';
+            a.click();
+        }
+
+        // Event Listeners
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+            searchTerm = e.target.value;
+            render();
+        });
+
+        document.getElementById('categoryFilter').addEventListener('change', (e) => {
+            currentCategory = e.target.value;
+            render();
+        });
+
+        document.getElementById('sortBy').addEventListener('change', (e) => {
+            currentSort = e.target.value;
+            render();
+        });
+
+        // Initialize
+        document.getElementById('lastUpdate').textContent = 'Last updated: ' + new Date().toLocaleString();
+        render();
+    </script>
+</body>
+</html>
